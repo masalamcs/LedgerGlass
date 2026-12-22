@@ -1,0 +1,35 @@
+name: Publish LedgerGlass 1.0.0
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/release.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.ref_name == github.event.repository.default_branch && (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Publish LedgerGlass v1.0.0')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build and run core tests
+        run: mvn --batch-mode --no-transfer-progress clean package
+      - name: Prepare versioned JAR and checksum
+        working-directory: target
+        run: |
+          test -s ledgerglass-1.0.0.jar
+          jar tf ledgerglass-1.0.0.jar > entries.txt
+          grep -qx 'BOOT-INF/classes/in/ledgerglass/LedgerGlassApplication.class' entries.txt
+          sha256sum ledgerglass-1.0.0.jar > SHA256SUMS.txt
+      - name: Create release without overwriting an existing version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v1.0.0 target/ledgerglass-1.0.0.jar target/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title 'LedgerGlass 1.0.0' --notes-file docs/RELEASE.md
