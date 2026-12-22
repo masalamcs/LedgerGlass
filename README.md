@@ -1,67 +1,191 @@
-# LedgerGlass Java Edition
+# LedgerGlass
 
-HTML, CSS and JavaScript in the browser, Java 21 + Spring Boot on the server, MySQL 8.4 for persistent data. No Python or Node.js installation is needed. This is a localhost college demonstration with fictional software contracts and public sample credentials.
+**Software subscription and cost optimization platform** · Java 21 · Spring Boot · MySQL · JavaScript
 
-## Run on Windows with Docker
+A team asks for another software licence. Should the company buy one, assign a spare seat, or reduce the next renewal? LedgerGlass brings contracts, employee requests and departmental budgets together so reviewers can answer that question before spending money.
 
-1. Install Docker Desktop, start it in Linux container mode, and ensure it has internet access for the first build.
-2. Extract this entire archive. Open the LedgerGlass-Java folder.
-3. Double-click Start.cmd. It creates local database secrets in .env, builds the Maven project (including core checks), starts MySQL and the Java application, waits for startup and opens http://127.0.0.1:8080/login.
-4. Double-click Test.cmd while the project is running. If your Windows execution policy does not allow local scripts, run the checks using an interactive PowerShell session with the script contents, or use the manual test below. The test checks page routes, login for all four roles, permissions and rejected unauthenticated requests.
-5. Stop.cmd stops the containers while retaining the MySQL volume and its records. Keep .env private and do not remove the volume.
+[Run locally](#run-locally) · [Walk through the demo](#try-a-renewal-decision) · [Architecture](#system-architecture) · [Database](#database-design) · [Test record](TEST-RESULTS.md)
 
-If startup fails, use a terminal in this folder and run `docker compose logs --tail=100`. Port 8080 must be available. If Docker is not installed, use the native setup below.
+![Administrator dashboard showing monthly spend, seat utilization, renewal dates and department totals](docs/images/dashboard.png)
 
-## Native Java, Maven and MySQL setup
+## What the demo shows
 
-Install a JDK 21, Maven 3.9 and MySQL 8.4. Confirm `java -version`, `javac -version` and `mvn -v`. In MySQL Workbench, open database/setup.sql, replace both example passwords with the same private password, and execute the script using your local database administrator. This makes the ledgerglass and separate ledgerglass_test schemas. Open PowerShell inside the project:
+| Monthly spend | Active contracts | Seats assigned | Potential monthly savings |
+| ---: | ---: | ---: | ---: |
+| ₹2,16,760 | 12 | 165 of 184 | ₹23,970 (11.06%) |
+
+These are fictional starting records across five departments and 64 people. The estimate assumes spare seats can be removed at the listed price. Vendor minimums, pending requests and future hiring can change the decision. LedgerGlass records internal plans. It does not change vendor contracts or process payments.
+
+## Run locally
+
+**Windows with Docker Desktop** — Start Docker Desktop in Linux container mode. Extract the project, open the folder containing `pom.xml` and double-click **Start.cmd**. The script creates local database secrets, builds the Java app and starts MySQL. The first build needs internet access. Open [the login screen](http://127.0.0.1:8080/login). Use **Test.cmd** to check the running app and **Stop.cmd** to stop it while preserving the database.
+
+**Windows with Java and MySQL** — Install JDK 21 and MySQL 8.4. In MySQL Workbench, open a private copy of [database/setup.sql](database/setup.sql), replace both example passwords with the same new secret and run it as the database administrator. Keep the edited copy outside Git. Open PowerShell beside `pom.xml`.
 
 ```powershell
 $env:DB_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Database password' -AsSecureString)).Password
+java -jar .\dist\ledgerglass-1.0.0.jar
+```
+
+If the JAR is missing, install Maven 3.9 and build from the same folder in that PowerShell session.
+
+```powershell
 mvn clean package
-java -jar target/ledgerglass-1.0.0.jar
+java -jar .\target\ledgerglass-1.0.0.jar
 ```
 
-Open http://127.0.0.1:8080/login. In Eclipse, alternatively import as Existing Maven Projects and run LedgerGlassApplication with DB_PASSWORD set in the run configuration. Spring Boot serves the frontend directly.
+Spring Boot serves the interface and API together. Flyway creates the tables and the application seeds an empty demo database. See [full setup and tests](docs/SETUP.md) or [committee deployment](docs/HOSTING.md).
 
-## Sign in and manual test
+## Try a renewal decision
 
-All passwords are Glass@123. Choose a role on the login page to autofill it.
+Choose a role on the login screen to fill its sample credentials. Use a fresh demo database for the numbers below. Sign out between roles.
 
-- Admin: admin@demo.in
-- Finance: finance@demo.in
-- Manager: manager@demo.in
-- Employee: employee@demo.in
+| Step | Role | Action | What to observe |
+| --- | --- | --- | --- |
+| 1 | Employee | Request Linear and give a reason. | The request appears as pending. |
+| 2 | Manager | Approve the Linear request for Engineering. | The last spare seat is assigned. Monthly spend stays the same because the seat was already paid for. |
+| 3 | Admin | Open Optimization and review Vercel. Reduce the paid seats from eight to seven. | All seven assignments remain. The projected monthly cost falls by ₹1,700. |
+| 4 | Finance | Compare Engineering spending with its budget and export the figures. | The team can check the new projection before negotiating a renewal. |
 
-For a fresh demo, sign in as Employee and request Linear. Sign out and approve as Manager, then verify the assigned licence as Employee. As Admin, open Optimization, review Vercel and reduce its paid seats. The monthly estimate drops by INR 1,700. Stop and restart the app and confirm the change persists. Finance can edit budgets and export CSV. All data is fictional and the app does not contact external subscription providers.
+### Screenshots
 
-## Database and testing
+| Choose a role | Review departmental requests |
+| --- | --- |
+| ![Login with four role selectors](docs/images/login.png) | ![Manager reviewing pending requests and spare seats](docs/images/requests.png) |
+| **Review spare seats** | **Compare departmental budgets** |
+| ![Admin optimization recommendations](docs/images/optimization.png) | ![Finance budget view with spending by department](docs/images/budgets.png) |
 
-Flyway applies the SQL migration before Spring starts. Demo.java initializes 5 departments, 64 people, 12 contracts and 165 assigned licences when the database is empty. JPA XML maps the domain classes. LedgerService executes a transaction and invokes Ledger for authorization and business logic. OAuth2 Resource Server validates JWTs and BCrypt protects demo passwords.
+Screens captured in Chromium from the project frontend with state generated by the Java demo model. These views show the initial data before the walkthrough.
 
-Run `mvn test` to execute the core business checks. To run the separate Spring MockMvc + MySQL write/rollback test, use the native setup, ensure ledgerglass_test is a fresh test database, and run:
+## How the estimate works
 
-```powershell
-$env:RUN_MYSQL_TESTS = 'true'
-mvn test
-Remove-Item Env:RUN_MYSQL_TESTS
+For each active subscription, LedgerGlass keeps at least one paid seat. Prices are monthly equivalents, including when renewal happens annually.
+
+```text
+Seats eligible for reduction = paid seats − max(assigned seats, 1)
+Potential monthly saving     = eligible seats × monthly price per seat
+Portfolio saving rate        = total potential savings ÷ total monthly spend × 100
+                             = ₹23,970 ÷ ₹2,16,760 × 100 ≈ 11.06%
 ```
 
-The integration test uses ledgerglass_test rather than ledgerglass. The test transaction rolls back its demo changes. Do not point it at an existing operational database.
+For example, Vercel has eight paid seats and seven assignments. One spare seat at ₹1,700 per month represents ₹20,400 over 12 months at the same price. An inactive assignment still occupies a seat. An administrator must review it before release, which prevents double counting.
 
-## Prebuilt application (optional)
+## System architecture
 
-The ZIP includes `dist/ledgerglass-1.0.0.jar`, built with Maven and Java 21. If you already completed the native MySQL database setup, you can start this JAR without rebuilding. Run the PowerShell commands below from the project folder:
+[Open the architecture diagram as a PNG](docs/images/architecture.png)
 
-```powershell
-$env:DB_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Database password' -AsSecureString)).Password
-java -jar dist/ledgerglass-1.0.0.jar
+```mermaid
+flowchart TD
+    UI["Browser · HTML, CSS and JavaScript"]
+    SEC["Spring Security · JWT validation"]
+    API["ApiController · JSON requests"]
+    S["LedgerService · transaction and identity"]
+    L["Ledger · permissions, capacity and cost rules"]
+    J["JPA and Hibernate · XML mappings"]
+    M[("MySQL 8.4")]
+    F["Flyway · schema migration"]
+    UI -->|"POST /api/login or /api/{operation}"| SEC
+    SEC --> API --> S
+    S <-->|"Apply rules and return role-specific state"| L
+    S --> J --> M
+    F -->|"At startup"| M
 ```
 
-Open http://127.0.0.1:8080/login. The first launch automatically applies the Flyway schema and seeds the demo records into MySQL. Keep the database running and stop the Java process with Ctrl+C. No Python or Node.js is required.
+The browser posts an action such as `/api/review` and reloads `/api/state`. The server checks the authenticated member, department and remaining capacity before saving a decision. An approval creates the assignment and audit event in the same transaction. A rejected operation rolls back.
 
-## Verification record
+## Database design
 
-The full Spring Boot project was built with Apache Maven 3.9.11 and OpenJDK 21.0.2. MySQL Community Server 8.4.7 was installed in a temporary Linux workspace and used a real persistent data directory. Flyway applied the migration and Hibernate validated it. Both Maven tests passed without skips: the 26 business-logic checks and the MySQL integration test (including a four-role login, access request, approval, persisted licence, budget change and token invalidation). Live HTTP checks passed for all four roles, pages and permissions. A finance budget change was verified after restarting the Spring application, and the original sample budget was restored. See TEST-RESULTS.md.
+[Open the ER diagram as a PNG](docs/images/database.png)
 
-The separate in-app browser could not reach the cloud server on port 8080; native Windows startup and interactive browser testing of this exact JAR still need local verification. The cloud database contains fictional demonstration records. It is not bundled with the project; the seed creates them automatically. Flyway's bundled version warns that MySQL 8.4 is newer than its tested support range, although the migration and validation succeeded during this test.
+The [Flyway migration](src/main/resources/db/migration/V1__ledger.sql) defines eight application tables. The diagram shows the keys and selected business fields. A licence joins a member to a subscription. A pending request can have no reviewer yet.
+
+```mermaid
+erDiagram
+    departments ||--o{ members : includes
+    departments ||--o{ subscriptions : owns
+    departments ||--o{ spend_history : reports
+    members ||--o| credentials : authenticates
+    members ||--o{ licenses : holds
+    subscriptions ||--o{ licenses : allocates
+    members ||--o{ requests : submits
+    members |o--o{ requests : reviews
+    subscriptions ||--o{ requests : concerns
+    subscriptions ||--o{ spend_history : tracks
+    members ||--o{ audit_log : acts
+    departments {
+        int lg_id PK
+        varchar lg_name UK
+        int lg_budget
+    }
+    members {
+        int lg_id PK
+        int lg_dept FK
+        varchar lg_email UK
+        varchar lg_role
+    }
+    credentials {
+        int member_id PK, FK
+        varchar password_hash
+        int token_version
+    }
+    subscriptions {
+        int lg_id PK
+        int lg_dept FK
+        varchar lg_name UK
+        int lg_price
+        int lg_seats
+        varchar lg_renewal
+    }
+    licenses {
+        varchar lg_id PK
+        int lg_app FK
+        int lg_person FK
+        varchar lg_used
+    }
+    requests {
+        int lg_id PK
+        int lg_app FK
+        int lg_person FK
+        int lg_reviewer FK
+        varchar lg_status
+    }
+    spend_history {
+        varchar lg_id PK
+        int lg_app FK
+        int lg_dept FK
+        varchar lg_month
+        bigint lg_cost
+    }
+    audit_log {
+        int lg_id PK
+        int lg_actor FK
+        varchar lg_event
+        varchar lg_stamp
+    }
+```
+
+MySQL prevents duplicate assignments for the same member and subscription, multiple pending requests for the same pair, and duplicate monthly snapshots per subscription.
+
+## Verification and scope
+
+- **Business rules** — [CoreChecks.java](src/test/java/in/ledgerglass/CoreChecks.java) exercises 26 checks covering access control, approvals, seat limits, budget changes and renewals.
+- **Persistence** — [MySqlTest.java](src/test/java/in/ledgerglass/MySqlTest.java) uses a separate test database. Follow the [integration test instructions](docs/SETUP.md) before running it.
+- **Scope** — This single-company capstone uses sample credentials, simulated history and manually recorded activity. The server serializes ledger operations and loads the demo records in memory per transaction. Larger deployments would need narrower queries, independent user accounts and vendor usage integrations.
+
+## Project team
+
+| Team member | Role |
+| --- | --- |
+| [Mohammad Abdul Salam](https://github.com/masalamcs) | Team lead |
+| Mohammed Safwaan Siddiqi | Team member |
+| Shaik Shafiuddin | Team member |
+| Yaasmeen Parveen | Team member |
+| M Sri Ram Charan | Team member |
+
+## Repository
+
+The repository is private. Reviewers need access to open the source link or its QR code.
+
+[github.com/masalamcs/LedgerGlass](https://github.com/masalamcs/LedgerGlass)
+
+<img src="docs/qr/repository.png" width="156" alt="Scan to open the LedgerGlass repository">
