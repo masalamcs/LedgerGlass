@@ -1,0 +1,8 @@
+target/
+.env
+import/
+*.class
+.idea/
+.settings/
+.classpath
+.project

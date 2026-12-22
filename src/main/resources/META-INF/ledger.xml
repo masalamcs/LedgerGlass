@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-mappings xmlns="https://jakarta.ee/xml/ns/persistence/orm" version="3.1">
+  <entity class="in.ledgerglass.Team" access="FIELD">
+    <table name="departments"/>
+    <attributes>
+      <id name="id"><column name="lg_id"/></id>
+      <basic name="name"><column name="lg_name"/></basic>
+      <basic name="budget"><column name="lg_budget"/></basic>
+    </attributes>
+  </entity>
+  <entity class="in.ledgerglass.Member" access="FIELD">
+    <table name="members"/>
+    <attributes>
+      <id name="id"><column name="lg_id"/></id>
+      <basic name="name"><column name="lg_name"/></basic>
+      <basic name="email"><column name="lg_email"/></basic>
+      <basic name="role"><column name="lg_role"/></basic>
+      <basic name="dept"><column name="lg_dept"/></basic>
+    </attributes>
+  </entity>
+  <entity class="in.ledgerglass.Contract" access="FIELD">
+    <table name="subscriptions"/>
+    <attributes>
+      <id name="id"><column name="lg_id"/></id>
+      <basic name="name"><column name="lg_name"/></basic>
+      <basic name="plan"><column name="lg_plan"/></basic>
+      <basic name="dept"><column name="lg_dept"/></basic>
+      <basic name="price"><column name="lg_price"/></basic>
+      <basic name="seats"><column name="lg_seats"/></basic>
+      <basic name="cycle"><column name="lg_cycle"/></basic>
+      <basic name="renewal"><column name="lg_renewal"/></basic>
+      <basic name="active"><column name="lg_active"/></basic>
+    </attributes>
+  </entity>
+  <entity class="in.ledgerglass.License" access="FIELD">
+    <table name="licenses"/>
+    <attributes>
+      <id name="id"><column name="lg_id"/></id>
+      <basic name="app"><column name="lg_app"/></basic>
+      <basic name="person"><column name="lg_person"/></basic>
+      <basic name="used"><column name="lg_used"/></basic>
+    </attributes>
+  </entity>
+  <entity class="in.ledgerglass.Ticket" access="FIELD">
+    <table name="requests"/>
+    <attributes>
+      <id name="id"><column name="lg_id"/></id>
+      <basic name="app"><column name="lg_app"/></basic>
+      <basic name="person"><column name="lg_person"/></basic>
+      <basic name="reason"><column name="lg_reason"/></basic>
+      <basic name="created"><column name="lg_created"/></basic>
+      <basic name="status"><column name="lg_status"/></basic>
+      <basic name="reviewer"><column name="lg_reviewer"/></basic>
+    </attributes>
+  </entity>
+  <entity class="in.ledgerglass.Snapshot" access="FIELD">
+    <table name="spend_history"/>
+    <attributes>
+      <id name="id"><column name="lg_id"/></id>
+      <basic name="month"><column name="lg_month"/></basic>
+      <basic name="app"><column name="lg_app"/></basic>
+      <basic name="dept"><column name="lg_dept"/></basic>
+      <basic name="cost"><column name="lg_cost"/></basic>
+    </attributes>
+  </entity>
+  <entity class="in.ledgerglass.Event" access="FIELD">
+    <table name="audit_log"/>
+    <attributes>
+      <id name="id"><column name="lg_id"/></id>
+      <basic name="actor"><column name="lg_actor"/></basic>
+      <basic name="event"><column name="lg_event"/></basic>
+      <basic name="stamp"><column name="lg_stamp"/></basic>
+    </attributes>
+  </entity>
+</entity-mappings>

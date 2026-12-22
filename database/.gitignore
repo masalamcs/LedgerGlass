@@ -1,0 +1,38 @@
+# Maven build files
+target/
+dist/
+*.jar
+!/.mvn/wrapper/maven-wrapper.jar
+*.class
+
+# IDE configurations
+.idea/
+.vscode/
+*.iml
+.settings/
+.classpath
+.project
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Local credentials
+application-local.properties
+application-local.yml
+*.pem
+*.key
+
+# Logs
+*.log
+logs/
+
+# Database backups
+*.dump
+*.bak
+backups/
+
+# Operating system files
+.DS_Store
+Thumbs.db
